@@ -86,10 +86,10 @@ export default function CallDispatcher() {
                             <select
                                 className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white outline-none focus:ring-2 focus:ring-blue-500"
                                 name="modelProvider"
-                                defaultValue="openai"
+                                defaultValue="groq"
                             >
-                                <option value="openai">OpenAI (GPT-4o)</option>
                                 <option value="groq">Groq (Llama 3)</option>
+                                <option value="openai">OpenAI (GPT-4o)</option>
                             </select>
                         </div>
                         <div className="space-y-2">
@@ -97,13 +97,14 @@ export default function CallDispatcher() {
                             <select
                                 className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white outline-none focus:ring-2 focus:ring-purple-500"
                                 name="voice"
-                                defaultValue="alloy"
+                                defaultValue="aura-asteria-en"
                             >
-                                <option value="alloy">Alloy (US)</option>
-                                <option value="echo">Echo (US)</option>
-                                <option value="shimmer">Shimmer (US)</option>
-                                <option value="anushka">Anushka (Indian - Sarvam)</option>
-                                <option value="aravind">Aravind (Indian - Sarvam)</option>
+                                <option value="aura-asteria-en">Asteria (Female, US)</option>
+                                <option value="aura-luna-en">Luna (Female, US)</option>
+                                <option value="aura-zeus-en">Zeus (Male, US)</option>
+                                <option value="aura-orion-en">Orion (Male, US)</option>
+                                <option value="anushka">Anushka (Female, Indian)</option>
+                                <option value="aravind">Aravind (Male, Indian)</option>
                             </select>
                         </div>
                     </div>

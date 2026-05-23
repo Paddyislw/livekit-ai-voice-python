@@ -49,21 +49,31 @@ async def main():
     print(f"Session Room: {room_name}")
 
     try:
-        # 4. Dispatch the Agent
-        # We explicitly tell LiveKit to send the 'outbound-caller' agent to this room.
-        # We pass the phone number in the 'metadata' field so the agent knows who to dial.
-        dispatch_request = api.CreateAgentDispatchRequest(
-            agent_name="outbound-caller", # Must match agent.py
-            room=room_name,
-            metadata=json.dumps({"phone_number": phone_number})
+        # 4. Create room with metadata so the agent knows the phone number
+        metadata = json.dumps({"phone_number": phone_number})
+        await lk_api.room.create_room(
+            api.CreateRoomRequest(name=room_name, metadata=metadata, empty_timeout=300)
         )
-        
-        dispatch = await lk_api.agent_dispatch.create_dispatch(dispatch_request)
 
-        print("\n✅ Call Dispatched Successfully!")
-        print(f"Dispatch ID: {dispatch.id}")
+        # 5. Dial the number — triggers the agent to auto-join
+        sip_trunk_id = os.getenv("VOBIZ_SIP_TRUNK_ID")
+        if not sip_trunk_id:
+            print("Error: VOBIZ_SIP_TRUNK_ID missing in .env")
+            return
+
+        participant = await lk_api.sip.create_sip_participant(
+            api.CreateSIPParticipantRequest(
+                room_name=room_name,
+                sip_trunk_id=sip_trunk_id,
+                sip_call_to=phone_number,
+                participant_identity=f"sip_{phone_number}",
+            )
+        )
+
+        print("\n✅ Call Initiated Successfully!")
+        print(f"SIP Call ID: {participant.sip_call_id}")
         print("-" * 40)
-        print("The agent is now joining the room and will dial the number.")
+        print("The phone is ringing. Agent will join and speak when answered.")
         print("Check your agent terminal for logs.")
         
     except Exception as e:

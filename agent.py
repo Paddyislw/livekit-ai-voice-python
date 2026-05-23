@@ -58,8 +58,8 @@ def _build_tts(config_provider: str = None, config_voice: str = None):
         return sarvam.TTS(model=model, speaker=voice, target_language_code=language)
 
     if provider == "deepgram":
-        logger.info("Using Deepgram TTS")
-        model = os.getenv("DEEPGRAM_TTS_MODEL", "aura-asteria-en")
+        model = config_voice or os.getenv("DEEPGRAM_TTS_MODEL", "aura-asteria-en")
+        logger.info(f"Using Deepgram TTS (Voice: {model})")
         return deepgram.TTS(model=model)
 
     # Default to OpenAI
@@ -95,7 +95,7 @@ class TransferFunctions(llm.ToolContext):
         self.phone_number = phone_number
 
     @llm.function_tool(description="Look up user details by phone number.")
-    def lookup_user(self, phone: str):
+    async def lookup_user(self, phone: str):
         """
         Mock function to look up user details.
 
@@ -168,9 +168,10 @@ class OutboundAssistant(Agent):
     An AI agent tailored for outbound calls.
     Attempts to be helpful and concise.
     """
-    def __init__(self, tools: list) -> None:
+    def __init__(self, tools: list, user_prompt: str = None) -> None:
+        instructions = user_prompt if user_prompt else config.SYSTEM_PROMPT
         super().__init__(
-            instructions=config.SYSTEM_PROMPT,
+            instructions=instructions,
             tools=tools,
         )
 
@@ -188,12 +189,13 @@ async def entrypoint(ctx: agents.JobContext):
     4. Waits for answer before speaking.
     """
     logger.info(f"Connecting to room: {ctx.room.name}")
-    
+    await ctx.connect()
+
     # parse the phone number AND config from the metadata
     phone_number = None
     config_dict = {}
-    
-    # Check Job Metadata (Legacy/Dispatch)
+
+    # Check Job Metadata (explicit dispatch)
     try:
         if ctx.job.metadata:
             data = json.loads(ctx.job.metadata)
@@ -201,16 +203,18 @@ async def entrypoint(ctx: agents.JobContext):
             config_dict = data
     except Exception:
         pass
-        
-    # Check Room Metadata (Dashboard/Route.ts) - Overrides Job Metadata if present
+
+    # Check Room Metadata (auto-dispatch / dashboard) — overrides job metadata
     try:
         if ctx.room.metadata:
             data = json.loads(ctx.room.metadata)
             if data.get("phone_number"):
                 phone_number = data.get("phone_number")
-            config_dict.update(data) # Merge configs
+            config_dict.update(data)
     except Exception:
         logger.warning("No valid JSON metadata found in Room.")
+
+    logger.info(f"Config: phone={phone_number}, model={config_dict.get('model_provider')}, voice={config_dict.get('voice_id')}")
 
     # Initialize function context
     fnc_ctx = TransferFunctions(ctx, phone_number)
@@ -218,15 +222,15 @@ async def entrypoint(ctx: agents.JobContext):
     # Initialize the Agent Session with plugins
     session = AgentSession(
         vad=silero.VAD.load(),
-        stt=deepgram.STT(model=config.STT_MODEL, language=config.STT_LANGUAGE), 
+        stt=deepgram.STT(model=config.STT_MODEL, language=config.STT_LANGUAGE),
         llm=_build_llm(config_dict.get("model_provider")),
-        tts=_build_tts(config_dict.get("model_provider"), config_dict.get("voice_id")),
+        tts=_build_tts(None, config_dict.get("voice_id")),
     )
 
     # Start the session
     await session.start(
         room=ctx.room,
-        agent=OutboundAssistant(tools=list(fnc_ctx.function_tools.values())),
+        agent=OutboundAssistant(tools=list(fnc_ctx.function_tools.values()), user_prompt=config_dict.get("user_prompt")),
         room_input_options=RoomInputOptions(
             noise_cancellation=noise_cancellation.BVCTelephony(),
             close_on_disconnect=True, # Close room when agent disconnects
@@ -292,10 +296,8 @@ async def entrypoint(ctx: agents.JobContext):
 
 
 if __name__ == "__main__":
-    # The agent name "outbound-caller" is used by the dispatch script to find this worker
     agents.cli.run_app(
         agents.WorkerOptions(
             entrypoint_fnc=entrypoint,
-            agent_name="outbound-caller", 
         )
     )
