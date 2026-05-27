@@ -11,18 +11,20 @@ export default function CallDispatcher() {
 
     const handleDispatch = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (status === 'loading') return;
         setStatus('loading');
         setMessage('');
 
         const form = e.target as HTMLFormElement;
         const modelProvider = (form.elements.namedItem('modelProvider') as HTMLSelectElement).value;
         const voice = (form.elements.namedItem('voice') as HTMLSelectElement).value;
+        const language = (form.elements.namedItem('language') as HTMLSelectElement).value;
 
         try {
             const res = await fetch('/api/dispatch', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phoneNumber, prompt, modelProvider, voice }),
+                body: JSON.stringify({ phoneNumber, prompt, modelProvider, voice, language }),
             });
 
             const data = await res.json();
@@ -80,9 +82,9 @@ export default function CallDispatcher() {
                         />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-3 gap-4">
                         <div className="space-y-2">
-                            <label className="text-sm text-gray-400 font-medium">Model provider</label>
+                            <label className="text-sm text-gray-400 font-medium">Model</label>
                             <select
                                 className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white outline-none focus:ring-2 focus:ring-blue-500"
                                 name="modelProvider"
@@ -103,8 +105,22 @@ export default function CallDispatcher() {
                                 <option value="aura-luna-en">Luna (Female, US)</option>
                                 <option value="aura-zeus-en">Zeus (Male, US)</option>
                                 <option value="aura-orion-en">Orion (Male, US)</option>
-                                <option value="anushka">Anushka (Female, Indian)</option>
-                                <option value="aravind">Aravind (Male, Indian)</option>
+                                <option value="anushka">Anushka (Female, Hindi)</option>
+                                <option value="aravind">Aravind (Male, Hindi)</option>
+                                <option value="amartya">Amartya (Male, Hindi)</option>
+                                <option value="dhruv">Dhruv (Male, Hindi)</option>
+                            </select>
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-sm text-gray-400 font-medium">Language</label>
+                            <select
+                                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white outline-none focus:ring-2 focus:ring-blue-500"
+                                name="language"
+                                defaultValue="en"
+                            >
+                                <option value="en">English</option>
+                                <option value="hi">Hindi</option>
+                                <option value="multi">Multi (EN + HI)</option>
                             </select>
                         </div>
                     </div>

@@ -6,6 +6,7 @@ os.environ['SSL_CERT_FILE'] = certifi.where()
 
 import logging
 import json
+import time
 from dotenv import load_dotenv
 
 from livekit import agents, api
@@ -226,6 +227,43 @@ async def entrypoint(ctx: agents.JobContext):
         llm=_build_llm(config_dict.get("model_provider")),
         tts=_build_tts(None, config_dict.get("voice_id")),
     )
+
+    # ── LATENCY BENCHMARKING ─────────────────────────────────────────────────
+    _turn_start: dict = {}
+
+    @session.on("user_speech_committed")
+    def on_user_speech_committed(msg):
+        _turn_start["t"] = time.perf_counter()
+
+    @session.on("metrics_collected")
+    def on_metrics(metrics):
+        label = type(metrics).__name__
+        now = time.perf_counter()
+
+        if label == "STTMetrics":
+            logger.info(
+                f"[BENCH] STT  — duration={metrics.audio_duration*1000:.0f}ms  "
+                f"speech_id={getattr(metrics, 'speech_id', '-')}"
+            )
+        elif label == "LLMMetrics":
+            logger.info(
+                f"[BENCH] LLM  — ttft={metrics.ttft*1000:.0f}ms  "
+                f"total={metrics.duration*1000:.0f}ms  "
+                f"tokens={getattr(metrics, 'total_tokens', '?')}"
+            )
+        elif label == "TTSMetrics":
+            logger.info(
+                f"[BENCH] TTS  — ttfb={metrics.ttfb*1000:.0f}ms  "
+                f"total={metrics.duration*1000:.0f}ms"
+            )
+        elif label == "PipelineAGMetrics":
+            logger.info(
+                f"[BENCH] PIPELINE — eou_delay={metrics.eou_delay*1000:.0f}ms  "
+                f"ttfw={metrics.ttfw*1000:.0f}ms  ← total response latency"
+            )
+        else:
+            logger.debug(f"[BENCH] {label}: {metrics}")
+    # ─────────────────────────────────────────────────────────────────────────
 
     # Start the session
     await session.start(

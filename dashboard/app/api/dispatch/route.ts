@@ -4,7 +4,7 @@ import { roomService, sipClient } from '@/lib/server-utils';
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { phoneNumber, prompt, modelProvider, voice } = body;
+        const { phoneNumber, prompt, modelProvider, voice, language } = body;
 
         if (!phoneNumber) {
             return NextResponse.json({ error: "Phone number is required" }, { status: 400 });
@@ -22,6 +22,7 @@ export async function POST(request: Request) {
             user_prompt: prompt || "",
             model_provider: modelProvider || "groq",
             voice_id: voice || "alloy",
+            language: language || "en",
         });
 
         console.log(`Creating room and dialing ${phoneNumber} in room ${roomName}`);
